@@ -47,6 +47,16 @@ class NavixCollection extends Collection
     }
 
     /**
+     * Get the item's route URL, or an empty string if it is missing.
+     *
+     * @return string
+     */
+    public function getRoute(): string
+    {
+        return $this->get('route', '');
+    }
+
+    /**
      * Get the nested navigation items.
      * 
      * @return NavixCollection
@@ -94,6 +104,16 @@ class NavixCollection extends Collection
     public function hasUrl(): bool
     {
         return $this->has('url');
+    }
+
+    /**
+     * Determine whether the item has a route key.
+     *
+     * @return bool
+     */
+    public function hasRoute(): bool
+    {
+        return $this->has('route');
     }
 
     /**
