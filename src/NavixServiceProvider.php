@@ -34,7 +34,7 @@ class NavixServiceProvider extends ServiceProvider
     public function boot(): void
     {
         // Load the navigation file
-        $this->loadNavigationFrom(__DIR__."/../navigation/navix.php");
+        $this->loadNavigationFrom(base_path('routes/navix.php'));
 
         // Publishing is only available when running from the console
         if (! $this->app->runningInConsole()) {
