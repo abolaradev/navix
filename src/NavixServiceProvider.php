@@ -4,22 +4,10 @@ namespace Abolaradev\Navix;
 
 use Illuminate\Support\ServiceProvider;
 use Abolaradev\Navix\Commands\NavixCommand;
+use Abolaradev\Navix\Services\NavixManager;
 
 class NavixServiceProvider extends ServiceProvider
 {    
-    /**
-     * Register the navigation file
-     *
-     * @param  string $path
-     * @return void
-     */
-    private function loadNavigationFrom(string $path): void 
-    {
-        if(file_exists($path)){
-            require $path;
-        }
-    }
-
      /**
      * Register any application services.
      */
@@ -33,9 +21,9 @@ class NavixServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        // Load the navigation file
-        $this->loadNavigationFrom(base_path('routes/navix.php'));
-
+        // Boot the navigation file
+        NavixManager::boot();
+  
         // Publishing is only available when running from the console
         if (! $this->app->runningInConsole()) {
             return;
