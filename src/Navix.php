@@ -70,7 +70,9 @@ class Navix
      */
     public function label(string $label): static
     {
+        $this->item = navixCollect();
         $this->item->put('label', $label);
+        $this->resolveTarget()->push($this->item);
 
         return $this;
     }
@@ -140,19 +142,7 @@ class Navix
         
         return $this;
     }
-
-    /**
-     * Add the current navigation item to its target collection.
-     *
-     * @return void
-     */
-    public function add(): void
-    {
-        $this->resolveTarget()->push($this->item);
-
-        $this->item = navixCollect();
-    }
-
+    
     /**
      * Create a group containing nested navigation items.
      *
@@ -163,11 +153,7 @@ class Navix
     {
         $this->item->put('sub_items', navixCollect());
 
-        $this->resolveTarget()->push($this->item);
-
         $this->parentStack->push($this->item);
-
-        $this->item = navixCollect();
 
         try {
             $callable();
