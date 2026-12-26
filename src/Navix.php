@@ -4,6 +4,7 @@ namespace Abolaradev\Navix;
 
 use Abolaradev\Navix\Collections\NavixCollection;
 use Closure;
+use Illuminate\Support\Facades\Route;
 
 class Navix
 {
@@ -116,6 +117,27 @@ class Navix
             extra: $parameters
         ));
 
+        return $this;
+    }
+
+    /**
+     * Set the item's URL from a named route.
+     *
+     * Store null if the named route is not registered.
+     *
+     * @param string $route
+     * @param array $parameters
+     * @param bool $absolute
+     * @return static
+     */
+    public function route(string $route, array $parameters = [] , bool $absolute = true): static
+    {
+        $route = Route::has($route) 
+            ? route($route , $parameters , $absolute)
+            : null;
+
+        $this->item->put('route', $route);
+        
         return $this;
     }
 
