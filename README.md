@@ -2,7 +2,7 @@
 
 Navix is a lightweight Laravel package for defining, organizing, and retrieving navigation menus with a simple, fluent API.
 
-With Navix, you can easily create and manage navigation menus for different parts of your application, including admin panels, user dashboards, and the main application interface. It supports multiple navigation batches, nested menu items, icons, badges, URLs, and query parameters.
+With Navix, you can easily create and manage navigation menus for different parts of your application, including admin panels, user dashboards, and the main application interface. It supports multiple navigation batches, nested menu items, icons, badges, URLs, named routes, and query parameters.
 
 Navix also provides a simple way to search for menu items by label, including items nested inside groups.
 
@@ -59,14 +59,34 @@ You can create as many batches as your application needs. Each batch has a uniqu
 
 ## Creating Navigation Items
 
-To create a navigation item, use the `label()` method to set its name and optionally configure its icon, URL, and badge. Call `add()` to register a regular item.
+To create a navigation item, use the `label()` method to set its name and optionally configure its icon, URL, route, and badge.
+
+Navigation items are automatically registered in the current batch or parent group when `label()` is called.
 
 ```php
 Navix::batch('dashboard', function () {
     Navix::label('Dashboard')
         ->icon('layout-dashboard')
-        ->url('/dashboard')
-        ->add();
+        ->url('/dashboard');
+});
+```
+
+You can define multiple navigation items within the same batch:
+
+```php
+Navix::batch('dashboard', function () {
+    Navix::label('Dashboard')
+        ->icon('layout-dashboard')
+        ->route('dashboard');
+
+    Navix::label('Products')
+        ->icon('package')
+        ->route('products.index');
+
+    Navix::label('Orders')
+        ->icon('shopping-bag')
+        ->badge(12)
+        ->url('/orders');
 });
 ```
 
@@ -74,13 +94,14 @@ Navix::batch('dashboard', function () {
 
 | Method | Description |
 | --- | --- |
-| `label(string $label)` | Sets the navigation item's label. |
+| `label(string $label)` | Creates and registers a navigation item with the given label. |
 | `icon(string $icon)` | Sets the icon name. |
 | `badge(string\|int $badge)` | Sets a badge value. |
 | `url(string $path, array $query = [], array $parameters = [])` | Configures the URL, query string, and additional parameters. |
-| `add()` | Adds the configured item to the current batch or parent group. |
+| `route(string $name)` | Configures the URL using a Laravel named route. |
+| `group(Closure $callback)` | Defines nested navigation items within the current item. |
 
-### Configuring URLs
+## Configuring URLs
 
 The `url()` method accepts three arguments:
 
@@ -88,29 +109,66 @@ The `url()` method accepts three arguments:
 2. **Query:** An associative array of query string parameters.
 3. **Parameters:** Additional parameters passed to Laravel's URL query builder.
 
+### Basic URL
+
 ```php
 Navix::label('Products')
+    ->icon('package')
+    ->url('/products');
+```
+
+### URL with Query Parameters
+
+```php
+Navix::label('Latest Products')
     ->icon('package')
     ->url('/products', [
         'sort' => 'latest',
         'page' => 2,
-    ])
-    ->add();
+    ]);
 ```
 
-You can also provide additional parameters using the third argument:
+## Configuring Named Routes
+
+Use the `route()` method to link a navigation item to a named route defined in your Laravel application.
 
 ```php
-Navix::label('Products')
-    ->url('/products', ['sort' => 'latest'], ['source' => 'dashboard'])
-    ->add();
+Navix::label('Dashboard')
+    ->icon('layout-dashboard')
+    ->route('dashboard');
 ```
+
+For example, if your application defines the following routes:
+
+```php
+use Illuminate\Support\Facades\Route;
+
+Route::view('/dashboard', 'dashboard')->name('dashboard');
+
+Route::view('/products', 'products')->name('products.index');
+```
+
+You can reference them directly in your navigation batch:
+
+```php
+Navix::batch('dashboard', function () {
+    Navix::label('Dashboard')
+        ->icon('layout-dashboard')
+        ->route('dashboard');
+
+    Navix::label('Products')
+        ->icon('package')
+        ->route('products.index');
+});
+```
+
+The configured route URL is stored separately from URLs defined using `url()`. You can access it through `getRoute()` and check its existence using `hasRoute()`.
 
 ## Nested Navigation Items
 
 Use the `group()` method to create a group containing nested navigation items. It accepts a callback in which you define the group's children.
 
-Groups are registered automatically by `group()`, so you do not need to call `add()` on the group itself.
+Both groups and their children are registered automatically.
 
 ```php
 Navix::batch('dashboard', function () {
@@ -120,25 +178,46 @@ Navix::batch('dashboard', function () {
         ->group(function () {
             Navix::label('All Orders')
                 ->icon('clipboard-list')
-                ->url('/orders', ['status' => 'all', 'per_page' => 20])
-                ->add();
+                ->url('/orders', ['status' => 'all', 'per_page' => 20]);
 
             Navix::label('Pending Orders')
                 ->icon('clock')
                 ->badge(5)
-                ->url('/orders/pending', ['sort' => 'oldest'])
-                ->add();
+                ->url('/orders/pending', ['sort' => 'oldest']);
 
             Navix::label('Processing Orders')
                 ->icon('refresh-cw')
                 ->badge(7)
-                ->url('/orders/processing')
-                ->add();
+                ->url('/orders/processing');
         });
 });
 ```
 
 You can nest `group()` calls inside other groups to create navigation structures with multiple levels.
+
+```php
+Navix::batch('dashboard', function () {
+    Navix::label('Settings')
+        ->icon('settings')
+        ->group(function () {
+            Navix::label('General')
+                ->icon('sliders')
+                ->route('settings.general');
+
+            Navix::label('Administration')
+                ->icon('shield')
+                ->group(function () {
+                    Navix::label('Admins')
+                        ->icon('users')
+                        ->route('admins.index');
+
+                    Navix::label('Roles')
+                        ->icon('key')
+                        ->route('roles.index');
+                });
+        });
+});
+```
 
 ## Retrieving Navigation Items
 
@@ -159,11 +238,27 @@ The helper returns a `NavixCollection` containing the matching navigation items.
 
 You can iterate over the returned collection and access each item's properties through the provided methods.
 
-```php
+```blade
 @foreach (navix('dashboard') as $item)
     <a href="{{ $item->getUrl() }}">
         {{ $item->getLabel() }}
     </a>
+@endforeach
+```
+
+For navigation items configured using named routes, use `getRoute()`:
+
+```blade
+@foreach (navix('dashboard') as $item)
+    @if ($item->hasRoute())
+        <a href="{{ $item->getRoute() }}">
+            {{ $item->getLabel() }}
+        </a>
+    @elseif ($item->hasUrl())
+        <a href="{{ $item->getUrl() }}">
+            {{ $item->getLabel() }}
+        </a>
+    @endif
 @endforeach
 ```
 
@@ -191,6 +286,7 @@ Navix provides the navigation data; you can decide how to display search results
 | `getIcon()` | `string` | Returns the item's icon name. |
 | `getBadge()` | `string` | Returns the item's badge value. |
 | `getUrl()` | `string` | Returns the item's URL. |
+| `getRoute()` | `string` | Returns the item's named route URL. |
 | `getSubItems()` | `NavixCollection` | Returns the item's nested navigation items. |
 
 ### Existence Methods
@@ -203,6 +299,7 @@ Use the `has` methods to check whether a navigation item contains a particular p
 | `hasIcon()` | `bool` | Determines whether the item has an icon. |
 | `hasBadge()` | `bool` | Determines whether the item has a badge. |
 | `hasUrl()` | `bool` | Determines whether the item has a URL. |
+| `hasRoute()` | `bool` | Determines whether the item has a route. |
 | `hasSubItems()` | `bool` | Determines whether the item has nested items. |
 
 ### Example
@@ -227,12 +324,17 @@ foreach ($items as $item) {
         echo $item->getUrl();
     }
 
+    if ($item->hasRoute()) {
+        echo $item->getRoute();
+    }
+
     if ($item->hasSubItems()) {
         $subItems = $item->getSubItems();
     }
 }
 ```
 
+---
 
 If you find this package useful, please don't forget to give it a ⭐ on GitHub. ❤️
 
@@ -250,9 +352,8 @@ Please review [our security policy](../../security/policy) for information on ho
 
 ## Credits
 
-* [abolaradev](https://github.com/abolaradev)
-
-* [All Contributors](../../contributors)
+- [abolaradev](https://github.com/abolaradev)
+- [All Contributors](../../contributors)
 
 ## License
 
