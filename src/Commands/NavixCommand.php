@@ -3,46 +3,46 @@
 namespace Abolaradev\Navix\Commands;
 
 use Illuminate\Console\Command;
+use Illuminate\Support\Str;
 use Illuminate\Support\Facades\File;
-
-use function Laravel\Prompts\info;
-use function Laravel\Prompts\note;
-use function Laravel\Prompts\warning;
-use function Orchestra\Sidekick\working_path;
 
 class NavixCommand extends Command
 {
     /**
      * The name and signature of the console command.
      */
-    public $signature = 'navix:install';
+    protected $signature = 'navix:install';
 
     /**
      * The console command description.
      */
-    public $description = 'Install the Navix navigation configuration file into the application.';
+    protected $description = 'Install the Navix navigation configuration file into the application.';
 
-    public function handle(): void
+    public function handle(): int
     {
-        // Get the path to the default navigation configuration file.
-        $navigation = working_path('navigation/navix.php');
+        $this->components->task('Publishing Navigation File', function () {
+            $navigation = dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'stubs';
 
-        // Get the destination path in the application's routes directory.
-        $routes = base_path('routes/navix.php');
+            $files = File::files($navigation);
 
-        // Prevent overwriting an existing navigation file.
-        if (File::exists($routes)) {
-            warning("The navigation file already exists");
-            note("at: [{$routes}]");
+            foreach ($files as $file) {
+                $fileName = $file->getFilename();
+                $filePath = $file->getPathname();
 
-            return;
-        }
+                $stub = File::get($filePath);
 
-        // Copy the default navigation file into the application's routes directory.
-        File::copy($navigation, $routes);
+                $navigationPath = Str::of($fileName)
+                    ->start(base_path('routes\\'))
+                    ->remove('.stub');
 
-        // Display the path of the installed navigation file.
-        info("The navigation file installed successfully");
-        note("at: [{$routes}]");
+                File::put($navigationPath, $stub);
+            }
+        });
+
+        $this->newLine();
+
+        $this->components->info('Navix has been successfully installed.');
+
+        return self::SUCCESS;
     }
 }
